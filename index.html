@@ -5,6 +5,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174c45">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
 <title>Camping-Car Travel</title>
 <style>
 *{box-sizing:border-box}
@@ -84,14 +86,12 @@ main{padding:10px}
 </div>
 </div>
 
-<label>Type d'itinéraire</label>
-<select id="mode" onchange="parametres()">
-<option>Rapide</option>
-<option>Sans péage</option>
-<option>Touristique</option>
-<option>Personnalisé</option>
-</select>
-
+<div class="row"><div><label>Ville de départ</label><input id="origine" onchange="parametres()"></div><div><label>Destination principale (ville précise)</label><input id="destination" onchange="parametres()" placeholder="Ex. Copenhague, Danemark"></div></div>
+<div class="row"><div><label>Distance maximale souhaitée par jour (km)</label><input id="maxkm" type="number" min="50" max="1000" onchange="parametres()"></div><div><label>Retour</label><select id="boucle" onchange="parametres()"><option value="same">Même parcours</option><option value="different">Parcours différent</option></select></div></div>
+<label><input style="width:auto" type="checkbox" id="ferries" onchange="parametres()"> Autoriser les ferries</label>
+<input type="hidden" id="mode">
+<div class="toolbar"><button onclick="chercherParcours()">🔎 Rechercher les parcours</button></div>
+<div id="propositions" aria-live="polite"></div>
 <p id="duree"></p>
 <small id="statut"></small>
 </section>
@@ -204,6 +204,12 @@ $("voyages").innerHTML=data.voyages.map(x=>
 $("voyages").value=v.id;
 ["nom","depart","retour","vehicule","voyageurs","mode","notes"]
 .forEach(k=>$(k).value=v[k]||"");
+$("origine").value=v.origine||"Carantilly, France";
+$("destination").value=v.destination??(/danemark/i.test(v.nom)?"Copenhague, Danemark":"");
+$("maxkm").value=v.maxkm||300;
+$("boucle").value=v.boucle||"different";
+$("ferries").checked=v.ferries!==false;
+$("propositions").innerHTML="";
 afficherEtapes();
 }
 
@@ -217,6 +223,9 @@ return;
 }
 ["nom","depart","retour","vehicule","voyageurs","mode","notes"]
 .forEach(k=>v[k]=$(k).value);
+for(const k of ["origine","destination","boucle"])v[k]=$(k).value;
+v.maxkm=Math.max(50,Math.min(1000,Number($("maxkm").value)||300));
+v.ferries=$("ferries").checked;
 sauvegarder();
 afficher();
 }
@@ -236,7 +245,7 @@ id:uid(),nom:nom.trim(),depart:d,
 retour:datePlus(d,7),
 vehicule:"Camping-car 6 m",
 voyageurs:"2 adultes + 1 chien",
-mode:"Touristique",notes:"",etapes:[etape("Carantilly")]
+mode:"Touristique",notes:"",etapes:[]
 };
 data.voyages.push(v);
 selectionner(v.id);
@@ -416,8 +425,55 @@ afficher();
 input.value="";
 }
 
+
+let rechercheNumero=0, propositions=[];
+async function geocoder(q){
+ const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(q));
+ if(!r.ok)throw Error("Recherche de ville indisponible");
+ const a=await r.json();if(!a.length)throw Error("Ville introuvable : "+q);
+ return [Number(a[0].lon),Number(a[0].lat)];
+}
+async function chercherParcours(){
+ const v=voyage(), id=v.id, n=++rechercheNumero, zone=$("propositions");
+ const origine=$("origine").value.trim(), destination=$("destination").value.trim();
+ if(!origine||!destination){zone.textContent="Indiquez les deux villes.";return;}
+ const max=Number($("maxkm").value)||300, ferry=$("ferries").checked, different=$("boucle").value==="different";
+ zone.textContent="Calcul des parcours routiers…"; propositions=[];
+ try{
+ const a=await geocoder(origine); await new Promise(r=>setTimeout(r,1100)); const b=await geocoder(destination);
+ const url="https://routing.openstreetmap.de/routed-car/route/v1/driving/"+[a,b].map(x=>x.join(",")).join(";")+"?alternatives=3&steps=true&overview=full&geometries=geojson";
+ const res=await fetch(url);if(!res.ok)throw Error("Service routier indisponible");const d=await res.json();
+ if(n!==rechercheNumero||voyage().id!==id)return;
+ const routes=(d.routes||[]).filter(r=>ferry||!r.legs.some(l=>l.steps.some(s=>s.mode==="ferry")));
+ if(!routes.length)throw Error("Aucun parcours compatible trouvé.");
+ propositions=routes.map((r,i)=>({aller:r,retour:different&&routes.length>1?routes[(i+1)%routes.length]:r,origine,destination,max,id}));
+ zone.innerHTML=propositions.map((p,i)=>{const km=(p.aller.distance+p.retour.distance)/1000, jours=Math.ceil(p.aller.distance/1000/max)+Math.ceil(p.retour.distance/1000/max);return `<div class="info"><h3>Parcours ${i+1}</h3><p>${ech(origine)} → ${ech(destination)} → ${ech(origine)}</p><p><strong>${Math.round(km)} km</strong> aller-retour · ${((p.aller.duration+p.retour.duration)/3600).toFixed(1)} h de conduite estimées · ${jours} jours de route minimum</p><div class="toolbar"><button class="secondary" onclick="voirProposition(${i})">Voir sur la carte</button><button onclick="choisirParcours(${i})">Choisir ce parcours</button></div></div>`}).join("")+`<small>Calcul automobile OpenStreetMap / OSRM. Péages, restrictions camping-car et ferries à vérifier. ${routes.length===1?"Une seule variante disponible.":""}</small>`;
+ }catch(e){if(n===rechercheNumero&&voyage().id===id)zone.textContent=e.message+" Réessayez en ligne avec une ville précise.";}
+}
+function pointsRoute(r,max){
+ const pts=r.geometry.coordinates, distances=[0];
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],rad=Math.PI/180;const h=Math.sin((b[1]-a[1])*rad/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin((b[0]-a[0])*rad/2)**2;distances.push(distances[i-1]+12742*Math.asin(Math.sqrt(Math.min(1,h))));}
+ const count=Math.max(1,Math.ceil(r.distance/1000/max)), out=[];let j=0;
+ for(let k=1;k<=count;k++){while(j<pts.length-1&&distances[j]<distances.at(-1)*k/count)j++;out.push(pts[j]);}return out;
+}
+function voirProposition(i){const p=propositions[i];if(!p)return;const pts=p.aller.geometry.coordinates;const sample=[0,.25,.5,.75,1].map(f=>pts[Math.round(f*(pts.length-1))].slice().reverse().join(","));window.open("https://www.google.com/maps/dir/"+sample.map(encodeURIComponent).join("/"),"_blank","noopener");}
+function choisirParcours(i){const p=propositions[i],v=voyage();if(!p||p.id!==v.id)return;
+ const aller=pointsRoute(p.aller,p.max), retour=pointsRoute(p.retour,p.max).reverse();
+ const total=Math.round((new Date(v.retour)-new Date(v.depart))/86400000)+1;
+ if(aller.length+retour.length>total){alert("Pas assez de jours pour cette distance quotidienne. Modifiez les dates ou le kilométrage.");return;}
+ if(v.etapes.length&&!confirm("Remplacer les étapes actuelles et leurs informations ? Exportez votre voyage avant si nécessaire."))return;
+ const coord=x=>x[1].toFixed(5)+", "+x[0].toFixed(5);
+ const e=aller.map((x,j)=>etape(j===aller.length-1?p.destination:coord(x)));
+ for(let k=0;k<total-aller.length-retour.length;k++)e.push(etape(p.destination));
+ // Le retour suit la géométrie alternative en sens inverse, en excluant la destination déjà atteinte.
+ const reverse={...p.retour,geometry:{coordinates:p.retour.geometry.coordinates.slice().reverse()}};
+ const back=pointsRoute(reverse,p.max);back.forEach((x,j)=>e.push(etape(j===back.length-1?p.origine:coord(x))));
+ v.etapes=e; sauvegarder();afficher();
+}
+
 afficher();
 sauvegarder();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.error);
 </script>
 </body>
 </html>
