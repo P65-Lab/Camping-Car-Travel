@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174c45">
+  <meta name="description" content="Carnet de voyage en camping-car de Carantilly au Danemark et en Suède.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Mon voyage Danemark & Suède</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#20312e;background:#f4f7f5}
+    *{box-sizing:border-box} body{margin:0} header{background:#174c45;color:white;padding:24px 18px 20px}
+    header h1{font-size:1.45rem;margin:0 0 6px} header p{margin:0;color:#d7e8e2}
+    main{max-width:850px;margin:auto;padding:16px}
+    .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:-3px}
+    .metric,.panel,.day{background:white;border:1px solid #e0e9e4;border-radius:14px;padding:13px}
+    .metric strong{display:block;font-size:1.1rem;color:#174c45}.metric span{font-size:.78rem;color:#60716c}
+    h2{font-size:1.1rem;margin:22px 0 10px}.muted{color:#65736e;font-size:.9rem}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+    button,.btn{border:0;border-radius:10px;padding:10px 13px;background:#174c45;color:white;font-weight:600;cursor:pointer}
+    button.secondary{background:#e5efeb;color:#174c45}
+    .day{margin:10px 0;display:grid;grid-template-columns:58px 1fr;gap:12px}
+    .date{font-weight:700;color:#174c45}.day h3{margin:0 0 4px;font-size:1rem}
+    .day p{margin:4px 0;color:#586963;font-size:.9rem}
+    .tag{display:inline-block;background:#fff2d9;color:#77500b;padding:3px 7px;border-radius:20px;font-size:.72rem;font-weight:700;margin-top:5px}
+    .tag.ok{background:#e3f3e9;color:#22613b}
+    label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 5px}
+    input,textarea,select{width:100%;padding:10px;border:1px solid #cbd8d1;border-radius:9px;font:inherit;background:white}
+    textarea{min-height:70px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .check{display:flex;gap:9px;align-items:flex-start;margin:9px 0;font-weight:400}.check input{width:auto;margin-top:4px}
+    .links a{color:#17665a}.foot{font-size:.8rem;color:#718079;padding:18px 2px}
+    @media(max-width:520px){.summary{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr}.day{grid-template-columns:48px 1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>🚐 Danemark & Suède avec mon chien</h1>
+  <p>Carnet de voyage · Carantilly · 24 mai au 10 juin 2027</p>
+</header>
+<main>
+  <section class="summary">
+    <div class="metric"><strong>18 jours</strong><span>aller-retour</span></div>
+    <div class="metric"><strong>6 m</strong><span>camping-car indiqué</span></div>
+    <div class="metric"><strong>2 + 1</strong><span>2 adultes et 1 chien</span></div>
+  </section>
+
+  <div class="toolbar">
+    <button id="install" hidden>Installer l’application</button>
+    <button class="secondary" id="print">Imprimer / PDF</button>
+    <button class="secondary" id="export">Exporter mes notes</button>
+  </div>
+
+  <h2>Votre itinéraire provisoire</h2>
+  <p class="muted">Les étapes de nuit sont des zones proposées, pas des réservations. Les campings, l’accueil du chien, les services et les dimensions acceptées sont à confirmer directement avant le départ. Baltic Leisure GmbH est exclu.</p>
+  <div id="itinerary"></div>
+
+  <h2>Mes informations de voyage</h2>
+  <section class="panel">
+    <div class="row">
+      <div><label for="camper">Longueur du camping-car</label><input id="camper" value="6 mètres"></div>
+      <div><label for="travelers">Voyageurs</label><input id="travelers" value="2 adultes + 1 chien moyen"></div>
+    </div>
+    <label for="ferry">Ferries</label>
+    <textarea id="ferry">Aller envisagé : Rostock → Gedser.
+Retour envisagé : Gedser → Rostock.
+Réserver avec la longueur, la hauteur et la largeur exactes du camping-car. Vérifier les conditions pour le chien.</textarea>
+    <label for="notes">Notes personnelles</label>
+    <textarea id="notes" placeholder="Réservations, prix, numéros de confirmation, idées de visites…"></textarea>
+    <button id="save" style="margin-top:10px">Enregistrer mes notes sur cet appareil</button>
+    <span id="saved" class="muted" aria-live="polite"></span>
+  </section>
+
+  <h2>Liste de vérification</h2>
+  <section class="panel" id="checks">
+    <label class="check"><input type="checkbox"> Passeport européen du chien</label>
+    <label class="check"><input type="checkbox"> Puce électronique et vaccin antirabique valide</label>
+    <label class="check"><input type="checkbox"> Vérifier les règles d’entrée au Danemark selon la race du chien</label>
+    <label class="check"><input type="checkbox"> Déclarer le chien auprès des douanes suédoises avant l’entrée en Suède</label>
+    <label class="check"><input type="checkbox"> Réserver les ferries avec les dimensions exactes du camping-car</label>
+    <label class="check"><input type="checkbox"> Confirmer les campings : chien accepté, électricité, sanitaires, vidanges</label>
+    <label class="check"><input type="checkbox"> Vérifier les règles de stationnement et de laisse sur les plages et en forêt</label>
+    <label class="check"><input type="checkbox"> Assurance, carte européenne d’assurance maladie et documents du véhicule</label>
+  </section>
+
+  <h2>Liens utiles</h2>
+  <section class="panel links">
+    <p>⛴️ <a href="https://www.scandlines.com/" target="_blank" rel="noopener">Scandlines – ferries Rostock/Gedser et Puttgarden/Rødby</a></p>
+    <p>🐕 <a href="https://www.tullverket.se/en/startpage/private/travelling/bringinggoodswhentravelling/travellingwithanimals/travellingwithdogorcat.4.311bf4f016e69d6ea0d93c.html" target="_blank" rel="noopener">Douanes suédoises – voyager avec un chien</a></p>
+    <p>🇪🇺 <a href="https://europa.eu/youreurope/citizens/travel/carry/animal-plant/index_fr.htm" target="_blank" rel="noopener">Union européenne – voyager avec des animaux</a></p>
+  </section>
+  <p class="foot">Cette application fonctionne hors connexion après son premier chargement si elle est hébergée sur un site HTTPS. Les notes sont enregistrées localement sur l’appareil utilisé.</p>
+</main>
+<script>
+const days = [
+["24 mai","Carantilly → Belgique","Départ et première nuit en Belgique. Choisir un camping ou une aire autorisant explicitement les camping-cars et les chiens.","Étape à réserver"],
+["25 mai","Belgique → nord de l’Allemagne","Route vers l’Allemagne. Prévoir une halte promenade et une nuit près de l’itinéraire.","Étape à réserver"],
+["26 mai","Rostock / Warnemünde","Découverte du port et promenade en bord de mer. Nuit dans un véritable camping-caravaning à confirmer près de Rostock.","Camping à confirmer"],
+["27 mai","Ferry Rostock → Gedser","Traversée vers le Danemark. Vérifier les horaires, tarifs et conditions pour le chien avant réservation.","Ferry à réserver"],
+["28 mai","Falster / Marielyst","Plages, dunes et promenades. Respecter les règles locales de laisse.","Nuit à confirmer"],
+["29 mai","Île de Møn","Découverte des paysages et des falaises de Møns Klint. Sentiers et escaliers : adapter la balade au chien.","Camping à confirmer"],
+["30 mai","Île de Møn","Deuxième journée nature, sans trop rouler. Vérifier les accès autorisés aux chiens dans les zones protégées.","Même secteur"],
+["31 mai","Roskilde","Cathédrale et fjord. Le musée des bateaux vikings peut avoir des restrictions pour les chiens : vérifier avant la visite.","Nuit à confirmer"],
+["1 juin","Copenhague","Visite du centre, Nyhavn et promenades extérieures. Laisser le camping-car sur un emplacement autorisé et rejoindre la ville en transport.","Camping à confirmer"],
+["2 juin","Copenhague","Deuxième journée de visite, parcs et quartiers au bord de l’eau. Vérifier les règles d’accès des chiens dans les attractions.","Même camping"],
+["3 juin","Malmö, Suède","Traversée du pont de l’Øresund. Prévoir le péage du camping-car et la déclaration du chien à la douane suédoise.","Nuit à confirmer"],
+["4 juin","Malmö / côte sud","Découverte de Malmö et promenades au bord de mer. Vérifier les emplacements camping-car acceptant les chiens.","Nuit à confirmer"],
+["5 juin","Retour vers Lolland / Falster","Revenir tranquillement vers le sud du Danemark et prévoir une nuit près du ferry.","Nuit à confirmer"],
+["6 juin","Ferry Gedser → Rostock","Traversée retour en Allemagne. Réserver en tenant compte des dimensions du véhicule.","Ferry à réserver"],
+["7 juin","Allemagne","Étape de retour avec une halte et une promenade pour le chien. Nuit à choisir selon la fatigue et la route.","Étape à réserver"],
+["8 juin","Allemagne → Belgique","Poursuite du retour vers la Belgique. Nuit en camping ou aire autorisée.","Étape à réserver"],
+["9 juin","Belgique","Dernière étape reposante en Belgique, selon votre rythme et l’avancement du retour.","Étape à réserver"],
+["10 juin","Belgique → Carantilly","Retour à la maison.","Arrivée"]
+];
+const container = document.getElementById("itinerary");
+days.forEach((d,i)=>{
+  const el=document.createElement("article"); el.className="day";
+  el.innerHTML=`<div class="date">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p><span class="tag">${d[3]}</span></div>`;
+  container.appendChild(el);
+});
+const ids=["camper","travelers","ferry","notes"];
+function load(){
+  ids.forEach(id=>{const v=localStorage.getItem("trip-"+id);if(v!==null)document.getElementById(id).value=v;});
+  document.querySelectorAll("#checks input").forEach((el,i)=>el.checked=localStorage.getItem("trip-check-"+i)==="1");
+}
+document.getElementById("save").addEventListener("click",()=>{
+  ids.forEach(id=>localStorage.setItem("trip-"+id,document.getElementById(id).value));
+  document.querySelectorAll("#checks input").forEach((el,i)=>localStorage.setItem("trip-check-"+i,el.checked?"1":"0"));
+  document.getElementById("saved").textContent=" Enregistré sur cet appareil.";
+});
+document.querySelectorAll("#checks input").forEach((el,i)=>el.addEventListener("change",()=>localStorage.setItem("trip-check-"+i,el.checked?"1":"0")));
+document.getElementById("print").addEventListener("click",()=>window.print());
+document.getElementById("export").addEventListener("click",()=>{
+  const data={camper:document.getElementById("camper").value,travelers:document.getElementById("travelers").value,ferry:document.getElementById("ferry").value,notes:document.getElementById("notes").value,checked:[...document.querySelectorAll("#checks input")].map(x=>x.checked)};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="notes-voyage-danemark.json";a.click();URL.revokeObjectURL(a.href);
+});
+load();
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;const b=document.getElementById("install");b.hidden=false;b.addEventListener("click",async()=>{deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;b.hidden=true;});});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>
