@@ -433,21 +433,52 @@ async function geocoder(q){
  const a=await r.json();if(!a.length)throw Error("Ville introuvable : "+q);
  return [Number(a[0].lon),Number(a[0].lat)];
 }
+async function calculRoute(points, alternatives=false){
+ const url="https://routing.openstreetmap.de/routed-car/route/v1/driving/"+points.map(x=>x.join(",")).join(";")+"?alternatives="+(alternatives?"true":"false")+"&steps=true&overview=full&geometries=geojson";
+ const res=await fetch(url,{signal:AbortSignal.timeout(25000)}); if(!res.ok)throw Error("Service routier HTTP "+res.status);
+ const d=await res.json(); if(d.code!=="Ok")throw Error(d.message||d.code||"Calcul impossible"); return d.routes||[];
+}
+function avecFerry(r){return r.legs.some(l=>l.steps.some(s=>s.mode==="ferry"));}
 async function chercherParcours(){
  const v=voyage(), id=v.id, n=++rechercheNumero, zone=$("propositions");
  const origine=$("origine").value.trim(), destination=$("destination").value.trim();
  if(!origine||!destination){zone.textContent="Indiquez les deux villes.";return;}
  const max=Number($("maxkm").value)||300, ferry=$("ferries").checked, different=$("boucle").value==="different";
- zone.textContent="Calcul des parcours routiers…"; propositions=[];
+ zone.textContent="Calcul de plusieurs parcours indépendants…"; propositions=[];
+ const pause=()=>new Promise(r=>setTimeout(r,1100));
  try{
- const a=await geocoder(origine); await new Promise(r=>setTimeout(r,1100)); const b=await geocoder(destination);
- const url="https://routing.openstreetmap.de/routed-car/route/v1/driving/"+[a,b].map(x=>x.join(",")).join(";")+"?alternatives=3&steps=true&overview=full&geometries=geojson";
- const res=await fetch(url);if(!res.ok)throw Error("Service routier indisponible");const d=await res.json();
+ const a=await geocoder(origine); await pause(); const b=await geocoder(destination);
+ const dx=b[0]-a[0],dy=b[1]-a[1], mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const offset=Math.min(.18,1.5/Math.max(.01,Math.hypot(dx,dy)));
+ let essais=[{nom:"Trajet direct",points:[a,b]}];
+ if(b[0]>8&&b[0]<16&&b[1]>54.5&&b[1]<58&&a[1]<54){
+ essais=[{nom:"Via Flensburg et le Jutland",points:[a,[9.42,54.78],[9.48,55.49],b],sansFerry:true},
+ {nom:"Via Puttgarden – Rødby",points:[a,[11.225,54.501],[11.35,54.655],b],ferry:true},
+ {nom:"Via Rostock – Gedser",points:[a,[12.105,54.15],[11.928,54.574],b],ferry:true},
+ {nom:"Touristique via Pays-Bas et Jutland",points:[a,[3.57,51.50],[6.57,53.22],[9.42,54.78],[9.48,55.49],b],sansFerry:true}];
+ }else{
+ essais.push({nom:"Variante côté gauche",points:[a,[mid[0]-dy*offset,mid[1]+dx*offset],b]}, {nom:"Variante côté droit",points:[a,[mid[0]+dy*offset,mid[1]-dx*offset],b]});
+ }
+ const candidats=[], diagnostics=[];
+ for(const essai of essais){
  if(n!==rechercheNumero||voyage().id!==id)return;
- const routes=(d.routes||[]).filter(r=>ferry||!r.legs.some(l=>l.steps.some(s=>s.mode==="ferry")));
- if(!routes.length)throw Error("Aucun parcours compatible trouvé.");
- propositions=routes.map((r,i)=>({aller:r,retour:different&&routes.length>1?routes[(i+1)%routes.length]:r,origine,destination,max,id}));
- zone.innerHTML=propositions.map((p,i)=>{const km=(p.aller.distance+p.retour.distance)/1000, jours=Math.ceil(p.aller.distance/1000/max)+Math.ceil(p.retour.distance/1000/max);return `<div class="info"><h3>Parcours ${i+1}</h3><p>${ech(origine)} → ${ech(destination)} → ${ech(origine)}</p><p><strong>${Math.round(km)} km</strong> aller-retour · ${((p.aller.duration+p.retour.duration)/3600).toFixed(1)} h de conduite estimées · ${jours} jours de route minimum</p><div class="toolbar"><button class="secondary" onclick="voirProposition(${i})">Voir sur la carte</button><button onclick="choisirParcours(${i})">Choisir ce parcours</button></div></div>`}).join("")+`<small>Calcul automobile OpenStreetMap / OSRM. Péages, restrictions camping-car et ferries à vérifier. ${routes.length===1?"Une seule variante disponible.":""}</small>`;
+ if(essai.ferry&&!ferry){diagnostics.push(essai.nom+" : ferry désactivé");continue;}
+ zone.textContent="Calcul : "+essai.nom+"…";
+ try{
+ const rr=await calculRoute(essai.points,false);
+ const r=rr.find(r=>(ferry||!avecFerry(r))&&(!essai.sansFerry||!avecFerry(r))&&(!essai.ferry||avecFerry(r)));
+ if(!r)throw Error("aucun trajet respectant les conditions de ferry");
+ candidats.push({r,nom:essai.nom,points:essai.points});
+ }catch(e){diagnostics.push(essai.nom+" : "+e.message);}
+ await pause();
+ }
+
+ for(let i=0;i<candidats.length;i++){
+ const c=candidats[i], back=different&&candidats.length>1?candidats[(i+1)%candidats.length]:c;
+ propositions.push({aller:c.r,retour:back.r,nom:c.nom,nomRetour:back.nom,origine,destination,max,id});
+ }
+ if(n!==rechercheNumero||voyage().id!==id)return;
+ zone.innerHTML=propositions.map((p,i)=>{const km=(p.aller.distance+p.retour.distance)/1000, jours=Math.ceil(p.aller.distance/1000/max)+Math.ceil(p.retour.distance/1000/max);return `<div class="info"><h3>Parcours ${i+1} — ${ech(p.nom)}</h3><p>${ech(origine)} → ${ech(destination)} → ${ech(origine)}</p><p>Retour : ${ech(p.nomRetour)} · ${avecFerry(p.aller)||avecFerry(p.retour)?"Ferry détecté":"Aucun ferry détecté"}</p><p><strong>${Math.round(km)} km</strong> aller-retour · ${((p.aller.duration+p.retour.duration)/3600).toFixed(1)} h estimées · ${jours} jours de route minimum</p><div class="toolbar"><button class="secondary" onclick="voirProposition(${i})">Voir sur la carte</button><button onclick="choisirParcours(${i})">Choisir ce parcours</button></div></div>`}).join("")+`<small>${propositions.length} parcours distinct(s). ${diagnostics.length?" Certains circuits non calculés (voir ci-dessous). ":""} Retour estimé par inversion du trajet. Calcul automobile OSRM : péages, ferries et restrictions camping-car à vérifier.</small>`+diagnostics.map(d=>`<div class="info">${ech(d)}</div>`).join("");
  }catch(e){if(n===rechercheNumero&&voyage().id===id)zone.textContent=e.message+" Réessayez en ligne avec une ville précise.";}
 }
 function pointsRoute(r,max){

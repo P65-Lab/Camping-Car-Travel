@@ -1,5 +1,5 @@
 
-const CACHE = "camping-car-travel-v2";
+const CACHE = "camping-car-travel-v4";
 
 const FILES = [
   "./",
