@@ -97,6 +97,21 @@ main{padding:10px}
 </section>
 
 <section class="card">
+<h2>Mes parcours enregistrés</h2>
+<p><small>Dans Google Maps, cliquez sur Copier le lien, puis collez-le ici. Complétez les informations affichées sur la carte.</small></p>
+<div class="toolbar"><button onclick="ouvrirParcours()">＋ Enregistrer un parcours</button></div>
+<div id="formParcours" hidden>
+<label>Nom du parcours</label><input id="pcNom">
+<label>Lien Google Maps</label><input id="pcLien" type="url" placeholder="https://maps.app.goo.gl/…">
+<div class="row"><div><label>Distance (km)</label><input id="pcKm" type="number" min="0" step="any"></div><div><label>Temps de conduite</label><input id="pcTemps" placeholder="17 h 26"></div></div>
+<label>Trajet</label><select id="pcSens"><option>Aller</option><option>Retour</option><option>Aller-retour</option></select>
+<label>Étapes (une ville par ligne)</label><textarea id="pcEtapes"></textarea>
+<label>Péages, ferries et notes</label><textarea id="pcNotes"></textarea>
+<div class="toolbar"><button onclick="enregistrerParcours()">Enregistrer</button><button class="secondary" onclick="fermerParcours()">Annuler</button></div>
+</div><div id="parcoursSauves"></div>
+</section>
+
+<section class="card">
 <h2>Mon itinéraire</h2>
 <div class="toolbar">
 <button onclick="ajouter()">＋ Ajouter une étape</button>
@@ -210,6 +225,7 @@ $("maxkm").value=v.maxkm||300;
 $("boucle").value=v.boucle||"different";
 $("ferries").checked=v.ferries!==false;
 $("propositions").innerHTML="";
+fermerParcours(); afficherParcours();
 afficherEtapes();
 }
 
@@ -478,7 +494,7 @@ async function chercherParcours(){
  propositions.push({aller:c.r,retour:back.r,nom:c.nom,nomRetour:back.nom,origine,destination,max,id});
  }
  if(n!==rechercheNumero||voyage().id!==id)return;
- zone.innerHTML=propositions.map((p,i)=>{const km=(p.aller.distance+p.retour.distance)/1000, jours=Math.ceil(p.aller.distance/1000/max)+Math.ceil(p.retour.distance/1000/max);return `<div class="info"><h3>Parcours ${i+1} — ${ech(p.nom)}</h3><p>${ech(origine)} → ${ech(destination)} → ${ech(origine)}</p><p>Retour : ${ech(p.nomRetour)} · ${avecFerry(p.aller)||avecFerry(p.retour)?"Ferry détecté":"Aucun ferry détecté"}</p><p><strong>${Math.round(km)} km</strong> aller-retour · ${((p.aller.duration+p.retour.duration)/3600).toFixed(1)} h estimées · ${jours} jours de route minimum</p><div class="toolbar"><button class="secondary" onclick="voirProposition(${i})">Voir sur la carte</button><button onclick="choisirParcours(${i})">Choisir ce parcours</button></div></div>`}).join("")+`<small>${propositions.length} parcours distinct(s). ${diagnostics.length?" Certains circuits non calculés (voir ci-dessous). ":""} Retour estimé par inversion du trajet. Calcul automobile OSRM : péages, ferries et restrictions camping-car à vérifier.</small>`+diagnostics.map(d=>`<div class="info">${ech(d)}</div>`).join("");
+ zone.innerHTML=propositions.map((p,i)=>{const km=(p.aller.distance+p.retour.distance)/1000, jours=Math.ceil(p.aller.distance/1000/max)+Math.ceil(p.retour.distance/1000/max);return `<div class="info"><h3>Parcours ${i+1} — ${ech(p.nom)}</h3><p>${ech(origine)} → ${ech(destination)} → ${ech(origine)}</p><p>Retour : ${ech(p.nomRetour)} · ${avecFerry(p.aller)||avecFerry(p.retour)?"Ferry détecté":"Aucun ferry détecté"}</p><p><strong>${Math.round(km)} km</strong> aller-retour · ${((p.aller.duration+p.retour.duration)/3600).toFixed(1)} h estimées · ${jours} jours de route minimum</p><div class="toolbar"><button class="secondary" onclick="voirProposition(${i})">Voir sur la carte</button><button class="secondary" onclick="ouvrirParcours(${i})">Enregistrer ce parcours</button><button onclick="choisirParcours(${i})">Choisir ce parcours</button></div></div>`}).join("")+`<small>${propositions.length} parcours distinct(s). ${diagnostics.length?" Certains circuits non calculés (voir ci-dessous). ":""} Retour estimé par inversion du trajet. Calcul automobile OSRM : péages, ferries et restrictions camping-car à vérifier.</small>`+diagnostics.map(d=>`<div class="info">${ech(d)}</div>`).join("");
  }catch(e){if(n===rechercheNumero&&voyage().id===id)zone.textContent=e.message+" Réessayez en ligne avec une ville précise.";}
 }
 function pointsRoute(r,max){
@@ -501,6 +517,28 @@ function choisirParcours(i){const p=propositions[i],v=voyage();if(!p||p.id!==v.i
  const back=pointsRoute(reverse,p.max);back.forEach((x,j)=>e.push(etape(j===back.length-1?p.origine:coord(x))));
  v.etapes=e; sauvegarder();afficher();
 }
+
+
+let pcEdit=null;
+function listeParcours(){const v=voyage();if(!Array.isArray(v.parcoursSauves))v.parcoursSauves=[];return v.parcoursSauves;}
+function lienProposition(p){const pts=p.aller.geometry.coordinates;return "https://www.google.com/maps/dir/"+[0,.25,.5,.75,1].map(f=>encodeURIComponent(pts[Math.round(f*(pts.length-1))].slice().reverse().join(","))).join("/");}
+function ouvrirParcours(i=null,edit=false){
+ pcEdit=edit?i:null;
+ const p=edit?listeParcours()[i]:null, r=!edit&&i!==null?propositions[i]:null;
+ const minutes=r?Math.round(r.aller.duration/60):0;
+ const vals={pcNom:p?.nom??r?.nom??"",pcLien:p?.lien??(r?lienProposition(r):""),pcKm:p?.km??(r?Math.round(r.aller.distance/1000):""),pcTemps:p?.temps??(r?Math.floor(minutes/60)+" h "+String(minutes%60).padStart(2,"0"):""),pcSens:p?.sens??"Aller",pcEtapes:p?.etapes??(r?[r.origine,r.destination].join("\n"):""),pcNotes:p?.notes??(r?"Estimation OSRM, à vérifier dans Google Maps.":"")};
+ Object.entries(vals).forEach(([k,v])=>$(k).value=v);$("formParcours").hidden=false;$("formParcours").scrollIntoView({block:"start",behavior:"smooth"});
+}
+function fermerParcours(){pcEdit=null;$("formParcours").hidden=true;}
+function enregistrerParcours(){
+ const nom=$("pcNom").value.trim(), lien=$("pcLien").value.trim(), km=$("pcKm").value;
+ if(!nom|| (lien&&!lienValide(lien)) || (km!==""&&(!Number.isFinite(Number(km))||Number(km)<0))){alert("Vérifiez le nom, le lien et la distance.");return;}
+ const p={nom,lien,km,temps:$("pcTemps").value,sens:$("pcSens").value,etapes:$("pcEtapes").value,notes:$("pcNotes").value};
+ const a=listeParcours();if(pcEdit===null)a.push(p);else a[pcEdit]=p;
+ sauvegarder();fermerParcours();afficherParcours();
+}
+function afficherParcours(){const a=listeParcours();$("parcoursSauves").innerHTML=a.length?a.map((p,i)=>`<div class="info"><h3>${ech(p.nom)}</h3><p>${ech(p.sens)} · ${p.km!==""?ech(p.km)+" km":"Distance non renseignée"} · ${ech(p.temps)}</p><p style="white-space:pre-wrap">${ech(p.etapes)}</p><p style="white-space:pre-wrap">${ech(p.notes)}</p><div class="toolbar">${lienValide(p.lien)?`<a class="btn" href="${ech(lienValide(p.lien))}" target="_blank" rel="noopener">Voir sur la carte</a>`:""}<button class="secondary" onclick="ouvrirParcours(${i},true)">Modifier</button><button class="danger" onclick="supprimerParcours(${i})">Supprimer</button></div></div>`).join(""):"<small>Aucun parcours enregistré.</small>";}
+function supprimerParcours(i){if(confirm("Supprimer ce parcours enregistré ?")){listeParcours().splice(i,1);fermerParcours();sauvegarder();afficherParcours();}}
 
 afficher();
 sauvegarder();
